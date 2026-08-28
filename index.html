@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e1a">
+<meta name="description" content="PULSE — tap when the dot hits the zone. Easy to learn, brutal to master.">
+<title>PULSE</title>
+<style>
+  :root{
+    --bg:#0b0e1a; --panel:#151a2e; --ring:#262c4a; --zone:#3ddc97;
+    --dot:#ffffff; --accent:#ff5d8f; --text:#eef1ff; --dim:#8a92b8;
+    --danger:#ff4d5e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  }
+  #game{position:fixed;inset:0;display:block}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;padding:24px env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    text-align:center;transition:opacity .25s ease;z-index:10}
+  .screen.hidden{opacity:0;pointer-events:none}
+  .veil{background:color-mix(in srgb, var(--bg) 72%, transparent);backdrop-filter:blur(3px)}
+
+  h1.logo{font-size:clamp(44px,12vw,76px);letter-spacing:.18em;font-weight:800;
+    text-shadow:0 0 24px var(--zone);margin-bottom:2px}
+  .tagline{color:var(--dim);font-size:15px;margin-bottom:22px}
+  .howto{font-size:14px;color:var(--text);background:var(--panel);border:1px solid var(--ring);
+    border-radius:12px;padding:10px 16px;margin-bottom:22px;max-width:320px;line-height:1.5}
+  .howto b{color:var(--zone)}
+
+  button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+  .btn{display:block;width:min(78vw,300px);padding:16px;border-radius:16px;font-size:19px;
+    font-weight:800;letter-spacing:.06em;margin:6px 0;transition:transform .08s ease, filter .15s}
+  .btn:active{transform:scale(.96)}
+  .btn-primary{background:var(--zone);color:#08131a;box-shadow:0 6px 24px color-mix(in srgb, var(--zone) 45%, transparent)}
+  .btn-secondary{background:var(--panel);border:1px solid var(--ring);font-size:16px;padding:13px;font-weight:600}
+  .btn-row{display:flex;gap:8px;width:min(78vw,300px)}
+  .btn-row .btn{flex:1;width:auto;font-size:15px;padding:13px 6px}
+
+  .meta-row{display:flex;gap:14px;align-items:center;margin-top:18px;color:var(--dim);font-size:14px}
+  .pill{background:var(--panel);border:1px solid var(--ring);border-radius:99px;padding:6px 14px}
+  .pill b{color:var(--text)}
+
+  #xpwrap{width:min(78vw,300px);margin-top:16px}
+  #xpwrap .lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:5px}
+  #xpbar{height:7px;border-radius:99px;background:var(--panel);overflow:hidden}
+  #xpfill{height:100%;background:var(--accent);width:0%;border-radius:99px;transition:width .5s ease}
+
+  #themes{display:flex;gap:10px;margin-top:16px}
+  .swatch{width:34px;height:34px;border-radius:50%;border:2px solid var(--ring);position:relative}
+  .swatch.active{border-color:var(--text);box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 25%, transparent)}
+  .swatch.locked{opacity:.35}
+  .swatch.locked::after{content:"🔒";position:absolute;inset:0;display:grid;place-items:center;font-size:13px}
+
+  /* HUD */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;
+    padding:calc(14px + env(safe-area-inset-top)) 18px 0}
+  #hud.hidden{display:none}
+  #hearts{position:absolute;left:18px;top:calc(16px + env(safe-area-inset-top));font-size:20px;letter-spacing:3px}
+  #levelpill{position:absolute;right:18px;top:calc(16px + env(safe-area-inset-top));
+    font-size:13px;font-weight:700;color:var(--dim);background:var(--panel);
+    border:1px solid var(--ring);border-radius:99px;padding:5px 12px}
+  #score{text-align:center;font-size:clamp(40px,10vw,58px);font-weight:800;line-height:1;
+    margin-top:14px;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+  #combo{text-align:center;font-size:15px;font-weight:700;color:var(--accent);height:22px;margin-top:4px}
+  #target{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
+    font-size:13px;color:var(--dim);background:var(--panel);border:1px solid var(--ring);
+    border-radius:99px;padding:6px 14px}
+  #target.hidden{display:none}
+
+  /* banner */
+  #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%) scale(.8);z-index:8;
+    text-align:center;opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.2,1.6,.4,1)}
+  #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #banner .big{font-size:34px;font-weight:800;letter-spacing:.1em;text-shadow:0 0 20px var(--zone)}
+  #banner .sub{font-size:15px;color:var(--dim);margin-top:4px}
+
+  /* game over */
+  .panel{background:var(--panel);border:1px solid var(--ring);border-radius:22px;
+    padding:26px 26px 20px;width:min(88vw,360px);box-shadow:0 18px 60px rgba(0,0,0,.5)}
+  .over-title{font-size:15px;letter-spacing:.25em;color:var(--dim);font-weight:700}
+  .over-score{font-size:clamp(52px,14vw,72px);font-weight:800;line-height:1.1;margin:6px 0 2px}
+  .newbest{color:var(--zone);font-weight:800;font-size:16px;height:22px;
+    animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+  .stats{display:flex;justify-content:space-around;margin:14px 0 18px;color:var(--dim);font-size:12px}
+  .stats b{display:block;color:var(--text);font-size:19px;font-weight:800;margin-bottom:2px}
+  #challenge-result{font-size:14px;font-weight:700;margin-bottom:12px;min-height:0}
+  #challenge-result.win{color:var(--zone)} #challenge-result.lose{color:var(--accent)}
+
+  /* toasts */
+  #toasts{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{background:var(--panel);border:1px solid var(--zone);color:var(--text);border-radius:12px;
+    padding:10px 18px;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5);
+    animation:toastin .35s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes toastin{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+
+  /* achievements modal */
+  #ach{z-index:20}
+  #ach .panel{max-height:72vh;overflow-y:auto}
+  .ach-item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ring);text-align:left}
+  .ach-item:last-child{border-bottom:0}
+  .ach-item .ico{font-size:24px;width:34px;text-align:center}
+  .ach-item.locked{opacity:.38;filter:grayscale(1)}
+  .ach-item .nm{font-weight:700;font-size:15px}
+  .ach-item .ds{font-size:12px;color:var(--dim)}
+
+  #mute{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;
+    font-size:22px;opacity:.7;padding:8px}
+  .footnote{margin-top:14px;font-size:12px;color:var(--dim)}
+  a{color:var(--zone)}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hearts">❤️❤️❤️</div>
+  <div id="levelpill">LVL 1</div>
+  <div id="score">0</div>
+  <div id="combo"></div>
+  <div id="target" class="hidden"></div>
+</div>
+
+<div id="banner"><div class="big"></div><div class="sub"></div></div>
+
+<div id="menu" class="screen veil">
+  <h1 class="logo">PULSE</h1>
+  <div class="tagline">30 seconds to learn. A lifetime to master.</div>
+  <div class="howto">Tap when the dot is <b>inside the glowing zone</b>.<br>Miss 3 times and it's over.</div>
+  <button class="btn btn-primary" id="btn-play">▶ PLAY</button>
+  <button class="btn btn-secondary" id="btn-daily">📅 Daily Challenge</button>
+  <button class="btn btn-secondary" id="btn-ach">🏆 Achievements</button>
+  <div class="meta-row">
+    <span class="pill">Best <b id="menu-best">0</b></span>
+    <span class="pill" id="menu-daily-pill">Daily <b id="menu-daily-best">–</b></span>
+  </div>
+  <div id="xpwrap">
+    <div class="lbl"><span id="xplvl">Player LVL 1</span><span id="xpnext"></span></div>
+    <div id="xpbar"><div id="xpfill"></div></div>
+  </div>
+  <div id="themes"></div>
+  <div class="footnote" id="challenge-note"></div>
+</div>
+
+<div id="over" class="screen veil hidden">
+  <div class="panel">
+    <div class="over-title">RUN OVER</div>
+    <div class="over-score" id="over-score">0</div>
+    <div class="newbest" id="over-best"></div>
+    <div id="challenge-result"></div>
+    <div class="stats">
+      <div><b id="st-level">1</b>LEVEL</div>
+      <div><b id="st-combo">0</b>BEST COMBO</div>
+      <div><b id="st-perfect">0</b>PERFECTS</div>
+    </div>
+    <button class="btn btn-primary" id="btn-again">↻ PLAY AGAIN</button>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btn-share">📣 Challenge</button>
+      <button class="btn btn-secondary" id="btn-card">🖼 Card</button>
+    </div>
+    <button class="btn btn-secondary" id="btn-menu">Menu</button>
+  </div>
+</div>
+
+<div id="ach" class="screen veil hidden">
+  <div class="panel">
+    <div class="over-title" style="margin-bottom:10px">ACHIEVEMENTS</div>
+    <div id="ach-list"></div>
+    <button class="btn btn-secondary" id="btn-ach-close" style="margin-top:14px">Close</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<button id="mute" title="Toggle sound">🔊</button>
+
+<script src="game.js"></script>
+</body>
+</html>
